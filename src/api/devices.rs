@@ -49,6 +49,17 @@ async fn start(app: Shared, auth: Auth, r: Register, rotation: bool) -> Pending 
     let tx = app.db.begin().await?;
     // Serialize only address ownership changes, never Expo HTTP.
     db::lock(&tx, "registration").await?;
+    // A paused worker cannot send a challenge. Surface it on retries too,
+    // without using up the address quota or replacing an existing attempt.
+    if tx
+        .query_one_raw(sql!(
+            "SELECT 1 FROM push_project WHERE paused_reason IS NOT NULL"
+        ))
+        .await?
+        .is_some()
+    {
+        return Err(Error::RetryAfter(60));
+    }
     let time = now();
     let pending = |until| {
         Ok((

@@ -123,6 +123,8 @@ def call(method, path, token=None, body=None, expect=200, url=None):
         if expect >= 400:
             assert set(data) == {"code", "requestId"}
             uuid.UUID(data["requestId"])
+            if expect == 503 and path in ("/v1/devices/register", "/v1/devices/token"):
+                assert int(res.headers["Retry-After"]) == 60
             if expect == 429:
                 assert int(res.headers["Retry-After"]) > 0
         if path.startswith("/v1/"):
@@ -658,6 +660,15 @@ def run():
             continue
         if mode == "InvalidCredentials":
             assert "pioneer_push_paused 1" in call("GET", "/metrics")
+            pending = {
+                "projectId": PROJECT,
+                "platform": "ios",
+                "attemptId": uid(),
+                "expoPushToken": "ExpoPushToken[paused]",
+            }
+            call("POST", "/v1/devices/register", key(), pending, 503)
+            call("PUT", "/v1/devices/token", a, pending, 503)
+            assert not sql("select 1 from device_attempt where address='ExpoPushToken[paused]'")
             stop()
             subprocess.run([BIN, "resume"], env=env, check=True)
             base = start()
