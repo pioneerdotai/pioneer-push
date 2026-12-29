@@ -1,0 +1,66 @@
+name: pioneer-push
+services:
+  postgres:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: push
+      POSTGRES_DB: pioneer_push
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    networks: [database]
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U push -d pioneer_push"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+    logging: &logs
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+  push:
+    image: debian:bookworm-slim
+    restart: unless-stopped
+    user: "65532:65532"
+    entrypoint: ["/usr/local/bin/pioneer-push"]
+    command: ["serve"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PUSH_BIND: "0.0.0.0:8080"
+      PUSH_TRUSTED_PROXY: ${NGINX_IP:-}
+      DATABASE_URL: postgres://push:${POSTGRES_PASSWORD:?}@postgres/pioneer_push
+      EXPO_PROJECT_ID: ${EXPO_PROJECT_ID:?}
+      EXPO_ACCESS_TOKEN_FILE: /run/secrets/expo_access_token
+      PUSH_CHALLENGE_KEY: ${PUSH_CHALLENGE_KEY:?}
+    volumes:
+      - ./releases/${RELEASE:-pending}/pioneer-push:/usr/local/bin/pioneer-push:ro
+      - /etc/pioneer-push/expo_access_token:/run/secrets/expo_access_token:ro
+    networks:
+      database: {}
+      gateway:
+        aliases: [pioneer-push]
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/pioneer-push", "health"]
+      interval: 10s
+      timeout: 4s
+      retries: 4
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    pids_limit: 128
+    mem_limit: 256m
+    stop_grace_period: 35s
+    logging: *logs
+networks:
+  database:
+    internal: true
+  gateway:
+    external: true
+    name: pioneer
+volumes:
+  database: {}

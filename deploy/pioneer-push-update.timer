@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Pioneer Push builds on GitHub
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=3min
+RandomizedDelaySec=10s
+
+[Install]
+WantedBy=timers.target

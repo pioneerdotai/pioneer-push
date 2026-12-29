@@ -1,0 +1,13 @@
+[Unit]
+Description=Install verified Pioneer Push release
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/pioneer-push/ingress.env
+ExecStart=/opt/pioneer-push/update.sh
+ExecStartPost=/opt/pioneer-push/activate-https.sh
+TimeoutStartSec=10min
+UMask=0077
