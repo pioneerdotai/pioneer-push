@@ -22,7 +22,8 @@ services:
         max-size: 10m
         max-file: "3"
   push:
-    image: debian:bookworm-slim
+    image: ${PUSH_IMAGE:?}
+    pull_policy: never
     restart: unless-stopped
     user: "65532:65532"
     entrypoint: ["/usr/local/bin/pioneer-push"]
@@ -38,7 +39,6 @@ services:
       EXPO_ACCESS_TOKEN_FILE: /run/secrets/expo_access_token
       PUSH_CHALLENGE_KEY: ${PUSH_CHALLENGE_KEY:?}
     volumes:
-      - ./releases/${RELEASE:-pending}/pioneer-push:/usr/local/bin/pioneer-push:ro
       - /etc/pioneer-push/expo_access_token:/run/secrets/expo_access_token:ro
     networks:
       database: {}

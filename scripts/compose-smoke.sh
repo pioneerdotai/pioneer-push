@@ -25,7 +25,9 @@ docker compose restart push
 docker compose up -d --wait --wait-timeout 45
 curl -fsS http://127.0.0.1:$PUSH_PORT/health/ready
 echo "Compose smoke OK"
-if [ -n "${PUSH_BINARY_OUT:-}" ]; then
-  docker compose cp push:/usr/local/bin/pioneer-push "$PUSH_BINARY_OUT"
-  test -s "$PUSH_BINARY_OUT"
+if [ -n "${PUBLISH_IMAGE:-}" ]; then
+  docker image tag "$PUSH_IMAGE" "$PUBLISH_IMAGE"
+  docker image save --output image.tar "$PUBLISH_IMAGE"
+  gzip -1 image.tar
+  sha256sum image.tar.gz > image.tar.gz.sha256
 fi
