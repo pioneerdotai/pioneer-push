@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: push
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?generate a hex password}
+      POSTGRES_DB: pioneer_push
+    volumes:
+      - push-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U push -d pioneer_push"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  push:
+    image: ${PUSH_IMAGE:-pioneer-push:local}
+    build: .
+    restart: unless-stopped
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    stop_grace_period: 35s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://push:${POSTGRES_PASSWORD:?}@postgres/pioneer_push
+      PUSH_TRUSTED_PROXY: ${PUSH_TRUSTED_PROXY:-}
+      EXPO_PROJECT_ID: ${EXPO_PROJECT_ID:?}
+      PUSH_CHALLENGE_KEY: ${PUSH_CHALLENGE_KEY:?}
+      EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:?}
+    ports:
+      - "127.0.0.1:${PUSH_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "pioneer-push", "health"]
+      interval: 10s
+      timeout: 4s
+      retries: 5
+volumes:
+  push-db:
