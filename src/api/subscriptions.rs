@@ -162,11 +162,19 @@ pub(super) struct Test {
     event_id: Uuid,
 }
 type Accepted = Result<(StatusCode, Json<Value>)>;
-pub(super) async fn event(State(app): State<Shared>, auth: Auth, Body(r): Body<Event>) -> Accepted {
-    if !TYPES.contains(&r.category.as_str()) || !(1..=9007199254740991).contains(&r.expires_at) {
+pub(super) async fn event(
+    State(app): State<Shared>,
+    auth: Auth,
+    Body(mut r): Body<Event>,
+) -> Accepted {
+    if !(1..=9007199254740991).contains(&r.expires_at) {
         return Err(Error::Bad);
     }
-    relay::validate(&r.fields)?;
+    match r.category.as_str() {
+        relay::DISMISS => relay::prepare_dismiss(&mut r.fields, r.event_id)?,
+        category if TYPES.contains(&category) => relay::validate(&r.fields)?,
+        _ => return Err(Error::Bad),
+    }
     enqueue(app, auth, r.subscription_id, r.event_id, Some(r)).await
 }
 pub(super) async fn test(State(app): State<Shared>, auth: Auth, Body(r): Body<Test>) -> Accepted {
@@ -196,9 +204,9 @@ async fn enqueue(app: Shared, auth: Auth, id: Uuid, event: Uuid, data: Option<Ev
     };
     let suppressed = !d.enabled
         || !s.enabled
-        || category
-            .as_ref()
-            .is_some_and(|c| !d.kinds.as_array().is_some_and(|v| v.iter().any(|k| k == c)));
+        || category.as_deref().is_some_and(|c| {
+            c != relay::DISMISS && !d.kinds.as_array().is_some_and(|v| v.iter().any(|k| k == c))
+        });
     let inline = !fields.is_empty();
     use delivery::Column as C;
     // Queued templates are read-only here. The worker may already hold the
@@ -259,12 +267,14 @@ async fn enqueue(app: Shared, auth: Auth, id: Uuid, event: Uuid, data: Option<Ev
             return accepted(old.id, true);
         }
     }
+    // Only regular notifications have a 30-second clock skew allowance.
     let max = match category.as_deref() {
-        Some("approval.requested" | "input.requested") => 600,
-        Some("task.review_requested" | "invitation.received") => 86400,
-        _ => 3600,
+        Some(relay::DISMISS) => 3600,
+        Some("approval.requested" | "input.requested") => 600 + 30,
+        Some("task.review_requested" | "invitation.received") => 86400 + 30,
+        _ => 3600 + 30,
     };
-    if expiry > time + max + 30 {
+    if expiry > time + max {
         return Err(Error::Bad);
     }
     let (job, attempts) = if let Some(old) = prior {
