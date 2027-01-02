@@ -446,6 +446,59 @@ def check_relay():
     send(paused, 503)
     assert not sent(paused)
     sql("update push_project set paused_reason=null")
+
+    # Dismissals are sender-only control messages, independent of alert choices.
+    kind = "notification.dismiss"
+    settings = "/v1/devices/settings"
+    choices = dict(enabled=True, expectedRevision=0, locale="en", enabledTypes=[])
+    call("PUT", settings, owner, dict(choices, enabledTypes=[kind]), 400)
+    call("PUT", settings, owner, choices)
+    ids = [alert["eventId"], mention["eventId"]] + [uid() for _ in range(46)]
+    dismiss = dict(event(sub), type=kind, data={"eventIds": ids})
+    call("POST", path, owner, dismiss, 403)
+    _, other_sender = subscribe(owner)
+    call("POST", path, other_sender, dismiss, 403)
+    send(dict(dismiss, expiresAt=int(time.time()) + 3615), 400)
+    send(dict(dismiss, expiresAt=int(time.time()) - 1), 410)
+    send(dict(event(sub), type=kind), 400)
+    for extra in ("title", "context", "sound", "priority", "_contentAvailable", "ttl"):
+        send({**dismiss, extra: options.get(extra, True)}, 400)
+    for bad in (
+        {},
+        {"eventIds": []},
+        {"eventIds": [1]},
+        {"eventIds": ["not-a-uuid"]},
+        {"eventIds": [dismiss["eventId"]]},
+        {"eventIds": [ids[0], ids[0].upper()]},
+        {"eventIds": ids + [uid()]},
+        {"eventIds": ids, "subscriptionId": sub},
+    ):
+        send(dict(dismiss, data=bad), 400)
+    assert not sent(dismiss)
+    result = send(dismiss)
+    assert result["result"] == "queued" and send(dismiss) == result
+    send(dict(dismiss, type="task.completed"), 409)
+    send(dict(dismiss, expiresAt=dismiss["expiresAt"] + 1), 409)
+    (msg,) = sent(dismiss)
+    assert set(msg) == {"to", "data", "_contentAvailable", "priority", "ttl"}
+    assert msg["_contentAvailable"] is True and msg["priority"] == "normal"
+    assert msg["to"] == "ExpoPushToken[relay]" and 0 < msg["ttl"] <= 900
+    assert msg["data"] == {
+        "kind": "event",
+        "v": 1,
+        "subscriptionId": sub,
+        "eventId": dismiss["eventId"],
+        "type": kind,
+        "payload": {"eventIds": ids},
+    }
+    if validator:
+        check(schema["x-expo-data"]["event"], msg["data"])
+    assert ids[2] not in sql("SELECT row_to_json(t) FROM delivery t")
+    call("PUT", settings, owner, dict(choices, enabled=False, expectedRevision=1))
+    disabled = dict(dismiss, eventId=uid(), data={"eventIds": [ids[0]]})
+    assert send(disabled)["result"] == "suppressed" and not sent(disabled)
+    call("PUT", settings, owner, dict(choices, expectedRevision=2, enabledTypes=types))
+    assert send(disabled)["result"] == "suppressed" and not sent(disabled)
     call(
         "PUT",
         "/v1/subscriptions/" + sub,
@@ -453,6 +506,10 @@ def check_relay():
         {"enabled": False, "expectedRevision": 1},
     )
     assert send(paused)["result"] == "suppressed" and not sent(paused)
+    muted = dict(dismiss, eventId=uid())
+    assert send(muted)["result"] == "suppressed" and not sent(muted)
+    call("DELETE", "/v1/subscriptions/" + sub, owner, expect=204)
+    send(dict(dismiss, eventId=uid()), 410)
     check_storage()
     print(
         "rich alerts, background data, transient relay, restart, errors and storage OK",

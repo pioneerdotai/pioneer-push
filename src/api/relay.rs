@@ -7,6 +7,37 @@ use serde_json::Map;
 
 pub(super) type Fields = Map<String, Value>;
 
+// This is a control message, never a user-selectable notification category.
+pub(super) const DISMISS: &str = "notification.dismiss";
+
+pub(super) fn prepare_dismiss(fields: &mut Fields, event: Uuid) -> Result<()> {
+    // Never allow presentation fields or the empty-fields template path.
+    if fields.len() != 1 {
+        return Err(Error::Bad);
+    }
+    let ids = fields
+        .get_mut("data")
+        .and_then(Value::as_object_mut)
+        .filter(|data| data.len() == 1)
+        .and_then(|data| data.get_mut("eventIds"))
+        .and_then(Value::as_array_mut)
+        .filter(|ids| (1..=48).contains(&ids.len()))
+        .ok_or(Error::Bad)?;
+    let mut seen = std::collections::HashSet::new();
+    for id in ids {
+        let raw = id.as_str().filter(|s| s.len() == 36).ok_or(Error::Bad)?;
+        let target = Uuid::parse_str(raw).map_err(|_| Error::Bad)?;
+        if target == event || !seen.insert(target) {
+            return Err(Error::Bad);
+        }
+        // Match the canonical UUIDs in the original Expo routes.
+        *id = json!(target);
+    }
+    fields.insert("_contentAvailable".into(), json!(true));
+    fields.insert("priority".into(), json!("normal"));
+    Ok(())
+}
+
 // Only Expo presentation and delivery options may pass through. The subscription
 // chooses the destination and the service supplies the authoritative route.
 pub(super) fn validate(fields: &Fields) -> Result<()> {
