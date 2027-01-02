@@ -274,11 +274,15 @@ def check_upgrade():
 
     legacy = (ROOT / "migrations/001_push.sql").read_text()
     checksum = hashlib.sha256(legacy.encode()).hexdigest()
+    previous_types = [t for t in types if t != "message.mentioned"]
     sql(legacy)
     sql(f"""
         CREATE TABLE push_schema(version int PRIMARY KEY, checksum bytea NOT NULL);
         INSERT INTO push_schema VALUES(1,decode('{checksum}','hex'));
         INSERT INTO push_project(project_id) VALUES ('{PROJECT}');
+        INSERT INTO push_device(id,digest,address,platform,kinds,updated_at) VALUES
+        (gen_random_uuid(),decode('01','hex'),'all','ios','{json.dumps(previous_types)}',1),
+        (gen_random_uuid(),decode('02','hex'),'custom','android','["task.failed"]',1);
         INSERT INTO delivery(id,event_id,kind,context,suppressed,status,expires_at,created_at,due_at)
         VALUES (gen_random_uuid(),gen_random_uuid(),'verify','legacy-sentinel',false,'accepted',1,0,0)
     """)
@@ -291,7 +295,9 @@ def check_upgrade():
         == "0"
     )
     assert sql("select count(*) from delivery") == "1"
-    assert sql("select count(*) from push_schema") == "3"
+    assert sql("select count(*) from push_schema") == "4"
+    assert json.loads(sql("select kinds from push_device where address='all'")) == types
+    assert json.loads(sql("select kinds from push_device where address='custom'")) == ["task.failed"]
     print("v1 upgrade and repeated migration OK", flush=True)
 
 
@@ -369,6 +375,14 @@ def check_relay():
     receipt(result["deliveryId"])
     done(result["deliveryId"], "accepted")
     assert send(alert) == result and len(sent(alert)) == 1
+    mention = dict(event(sub), type="message.mentioned", title=marker, body="Hello",
+                   data={"threadId": "thread", "turnId": "turn"})
+    accepted = send(mention)
+    assert send(mention) == accepted and len(sent(mention)) == 1
+    assert sent(mention)[0]["data"]["payload"] == mention["data"]
+    check_storage()
+    receipt(accepted["deliveryId"])
+    done(accepted["deliveryId"], "accepted")
     # Hold one real HTTP request open until the other replica has seen its lease.
     parallel = dict(event(sub), title=marker + "-parallel", data=payload)
     release = threading.Event()

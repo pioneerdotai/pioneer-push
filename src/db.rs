@@ -35,6 +35,7 @@ pub async fn open(project: Uuid) -> anyhow::Result<DatabaseConnection> {
         include_str!("../migrations/001_push.sql"),
         include_str!("../migrations/002_metadata_only.sql"),
         include_str!("../migrations/003_relay.sql"),
+        include_str!("../migrations/004_mentions.sql"),
     ];
     let applied = tx
         .query_all_raw(sql!(

@@ -153,6 +153,7 @@ pub fn text(locale: &str, kind: &str) -> &'static str {
             "Процесс завершён",
             "Ошибка выполнения процесса",
             "Вас пригласили в Pioneer",
+            "Вас упомянули в сообщении",
             "Уведомления работают",
         ],
         "de" => [
@@ -166,6 +167,7 @@ pub fn text(locale: &str, kind: &str) -> &'static str {
             "Workflow abgeschlossen",
             "Workflow fehlgeschlagen",
             "Einladung zu Pioneer",
+            "Sie wurden in einer Nachricht erwähnt",
             "Benachrichtigungen funktionieren",
         ],
         "fr" => [
@@ -179,6 +181,7 @@ pub fn text(locale: &str, kind: &str) -> &'static str {
             "Workflow terminé",
             "Échec du workflow",
             "Invitation à rejoindre Pioneer",
+            "Vous avez été mentionné dans un message",
             "Les notifications fonctionnent",
         ],
         "es" => [
@@ -192,6 +195,7 @@ pub fn text(locale: &str, kind: &str) -> &'static str {
             "Flujo completado",
             "Error en el flujo",
             "Te han invitado a Pioneer",
+            "Te han mencionado en un mensaje",
             "Las notificaciones funcionan",
         ],
         "zh" => [
@@ -205,6 +209,7 @@ pub fn text(locale: &str, kind: &str) -> &'static str {
             "工作流已完成",
             "工作流失败",
             "你收到了 Pioneer 邀请",
+            "有人在消息中提到了你",
             "通知功能正常",
         ],
         "ja" => [
@@ -218,6 +223,7 @@ pub fn text(locale: &str, kind: &str) -> &'static str {
             "ワークフローが完了しました",
             "ワークフローに失敗しました",
             "Pioneer への招待が届きました",
+            "メッセージでメンションされました",
             "通知は正常に動作しています",
         ],
         "hi" => [
@@ -231,6 +237,7 @@ pub fn text(locale: &str, kind: &str) -> &'static str {
             "वर्कफ़्लो पूरा हुआ",
             "वर्कफ़्लो विफल रहा",
             "आपको Pioneer का आमंत्रण मिला है",
+            "एक संदेश में आपका उल्लेख किया गया है",
             "सूचनाएँ काम कर रही हैं",
         ],
         _ => [
@@ -244,6 +251,7 @@ pub fn text(locale: &str, kind: &str) -> &'static str {
             "Workflow completed",
             "Workflow failed",
             "You have a Pioneer invitation",
+            "Someone mentioned you in a message",
             "Notifications are working",
         ],
     };

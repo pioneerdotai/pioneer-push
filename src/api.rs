@@ -207,7 +207,7 @@ pub(super) fn challenge(app: &Shared, id: Uuid, salt: Uuid) -> String {
     h.update(salt.as_bytes());
     URL_SAFE_NO_PAD.encode(h.finalize().into_bytes())
 }
-pub(super) const TYPES: [&str; 10] = [
+pub(super) const TYPES: [&str; 11] = [
     "approval.requested",
     "input.requested",
     "turn.completed",
@@ -218,6 +218,7 @@ pub(super) const TYPES: [&str; 10] = [
     "workflow.completed",
     "workflow.failed",
     "invitation.received",
+    "message.mentioned",
 ];
 
 fn sub_json(s: &sub::Model) -> Value {

@@ -695,7 +695,8 @@
           "task.review_requested",
           "workflow.completed",
           "workflow.failed",
-          "invitation.received"
+          "invitation.received",
+          "message.mentioned"
         ]
       },
       "Register": {
